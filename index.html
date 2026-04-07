@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IMS CORE - Inventory Management System</title>
+    <!-- Tailwind CSS (via CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome (via CDN) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (Inter & Segoe UI equivalent) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js (via CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#121212',
+                        surface: '#1E1E1E',
+                        primary: '#BB86FC',
+                        secondary: '#03DAC6',
+                        error: '#CF6679',
+                        textMain: '#E1E1E1',
+                        textMuted: '#888888',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #121212;
+            color: #E1E1E1;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #121212; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+        .glass {
+            background: rgba(30, 30, 30, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-primary {
+            background-color: #BB86FC;
+            color: #000;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(187, 134, 252, 0.4);
+        }
+
+        .btn-outline {
+            border: 1px solid #BB86FC;
+            color: #BB86FC;
+            transition: all 0.2s;
+        }
+
+        .btn-outline:hover {
+            background-color: rgba(187, 134, 252, 0.1);
+        }
+
+        .sidebar-item {
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-item.active {
+            background-color: rgba(187, 134, 252, 0.1);
+            color: #BB86FC;
+            border-left-color: #BB86FC;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-enter {
+            animation: modalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        input, select, textarea {
+            background-color: #1E1E1E !important;
+            color: #E1E1E1 !important;
+            border: 1px solid #333 !important;
+            outline: none !important;
+        }
+
+        input:focus, select:focus {
+            border-color: #BB86FC !important;
+        }
+
+        table tr {
+            border-bottom: 1px solid #1A1A1A;
+        }
+        table tr:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+
+<body class="h-screen w-screen selection:bg-purple-500/30">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 z-[100] bg-dark flex items-center justify-center p-4">
+        <div class="max-w-md w-full glass p-10 rounded-3xl shadow-2xl space-y-8 animate-in fade-in zoom-in duration-500">
+            <div class="text-center">
+                <i class="fa-solid fa-boxes-stacked text-primary text-5xl mb-6"></i>
+                <h1 class="text-3xl font-black tracking-tight text-primary">WELCOME BACK</h1>
+                <p class="text-textMuted mt-2 font-medium">Accessing IMS CORE Ecosystem</p>
+            </div>
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label class="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2 pl-1">Username</label>
+                    <input type="text" id="username" required 
+                        class="w-full px-5 py-4 rounded-2xl text-lg transition-all" placeholder="admin">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2 pl-1">Password</label>
+                    <input type="password" id="password" required 
+                        class="w-full px-5 py-4 rounded-2xl text-lg transition-all" placeholder="••••••••">
+                </div>
+                <button type="submit" 
+                    class="w-full py-5 btn-primary rounded-2xl font-black text-sm uppercase tracking-widest active:scale-[0.98]">
+                    SIGN IN
+                </button>
+            </form>
+            <div class="pt-4 text-center">
+                <p class="text-[10px] uppercase tracking-[0.2em] text-textMuted/50 font-bold">Encrypted Session Secure</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP LAYOUT (HIDDEN BY DEFAULT) -->
+    <div id="main-app" class="h-full w-full flex hidden">
+        
+        <!-- SIDEBAR -->
+        <aside class="w-72 bg-surface border-r border-white/5 flex flex-col hidden lg:flex">
+            <div class="p-8 pb-12">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center">
+                        <i class="fa-solid fa-cube text-primary text-xl"></i>
+                    </div>
+                    <span class="text-2xl font-black tracking-tighter text-primary">IMS CORE</span>
+                </div>
+            </div>
+
+            <nav class="flex-1 px-4 space-y-1">
+                <button onclick="switchView('dashboard')" class="sidebar-item w-full flex items-center gap-3 px-6 py-4 rounded-2xl text-sm font-bold active" id="nav-dashboard">
+                    <i class="fa-solid fa-chart-pie w-5"></i> Dashboard
+                </button>
+                <button onclick="switchView('inventory')" class="sidebar-item w-full flex items-center gap-3 px-6 py-4 rounded-2xl text-sm font-bold text-textMuted hover:text-primary" id="nav-inventory">
+                    <i class="fa-solid fa-boxes-stacked w-5"></i> Inventory
+                </button>
+                <button onclick="switchView('contacts')" class="sidebar-item w-full flex items-center gap-3 px-6 py-4 rounded-2xl text-sm font-bold text-textMuted hover:text-primary" id="nav-contacts">
+                    <i class="fa-solid fa-address-book w-5"></i> Contacts
+                </button>
+                <button onclick="switchView('stock-in')" class="sidebar-item w-full flex items-center gap-3 px-6 py-4 rounded-2xl text-sm font-bold text-textMuted hover:text-primary" id="nav-stock-in">
+                    <i class="fa-solid fa-arrow-down-long w-5"></i> Stock In
+                </button>
+                <button onclick="switchView('stock-out')" class="sidebar-item w-full flex items-center gap-3 px-6 py-4 rounded-2xl text-sm font-bold text-textMuted hover:text-primary" id="nav-stock-out">
+                    <i class="fa-solid fa-arrow-up-long w-5"></i> Stock Out
+                </button>
+                <button onclick="switchView('reports')" class="sidebar-item w-full flex items-center gap-3 px-6 py-4 rounded-2xl text-sm font-bold text-textMuted hover:text-primary" id="nav-reports">
+                    <i class="fa-solid fa-file-contract w-5"></i> Reports
+                </button>
+            </nav>
+
+            <div class="p-8 border-t border-white/5">
+                <div class="flex items-center gap-4 mb-6">
+                    <div class="w-10 h-10 bg-surface border border-white/5 rounded-full flex items-center justify-center">
+                        <i class="fa-solid fa-user text-textMuted"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-black text-textMain" id="current-user">Admin</p>
+                        <p class="text-[10px] uppercase font-bold text-primary">System Manager</p>
+                    </div>
+                </div>
+                <button onclick="logout()" class="w-full py-4 rounded-2xl bg-white/5 hover:bg-error/10 hover:text-error text-xs font-black uppercase tracking-widest transition-all">
+                    LOGOUT
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-1 flex flex-col overflow-hidden bg-dark">
+            
+            <!-- HEADER -->
+            <header class="h-24 px-10 flex items-center justify-between border-b border-white/5">
+                <div>
+                    <h2 class="text-2xl font-black tracking-tight" id="view-title">Dashboard</h2>
+                    <p class="text-xs text-textMuted font-medium uppercase tracking-widest mt-1" id="view-breadcrumb">System Overview</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="toast" class="px-6 py-3 bg-secondary/10 text-secondary border border-secondary/20 rounded-2xl text-sm font-bold hidden items-center gap-2">
+                        <i class="fa-solid fa-circle-check"></i> <span id="toast-msg">Success</span>
+                    </div>
+                    <div class="hidden md:flex items-center gap-3 px-5 py-3 bg-surface rounded-2xl border border-white/5">
+                        <i class="fa-solid fa-calendar text-primary text-xs"></i>
+                        <span class="text-xs font-black text-textMain" id="header-date">October 12, 2023</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- CONTENT VIEWPORT -->
+            <div id="view-container" class="flex-1 overflow-y-auto p-10">
+                <!-- VIEWS ARE INJECTED HERE -->
+            </div>
+        </main>
+    </div>
+
+    <!-- MODALS -->
+    <div id="modal-backdrop" class="fixed inset-0 z-[150] bg-dark/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <!-- MODAL CONTENT -->
+        <div id="modal-container" class="max-w-lg w-full bg-surface rounded-[2rem] shadow-2xl border border-white/5 modal-enter hidden overflow-hidden">
+            <!-- Content injected here -->
+        </div>
+    </div>
+
+    <script>
+        // --- DATA LAYER ---
+        const DATABASE_SEED = {
+            products: [
+                { id: 1, name: 'Gaming Laptop', category: 'Electronics', price: 1200.00, stock: 10, unit: 'pcs', supplierId: 1 },
+                { id: 2, name: 'Wireless Mouse', category: 'Accessories', price: 25.00, stock: 50, unit: 'pcs', supplierId: 1 },
+                { id: 3, name: 'Mechanical Keyboard', category: 'Accessories', price: 85.00, stock: 4, unit: 'pcs', supplierId: 2 },
+                { id: 4, name: '4K Monitor', category: 'Electronics', price: 350.00, stock: 8, unit: 'pcs', supplierId: 2 },
+                { id: 5, name: 'USB-C Hub', category: 'Accessories', price: 45.00, stock: 2, unit: 'pcs', supplierId: 1 }
+            ],
+            contacts: [
+                { id: 1, name: 'Tech Supply Co.', type: 'SUPPLIER', phone: '555-0101', email: 'sales@techsupply.com' },
+                { id: 2, name: 'Global Logistics', type: 'SUPPLIER', phone: '555-0202', email: 'info@globallog.com' },
+                { id: 3, name: 'John Doe', type: 'CUSTOMER', phone: '555-0303', email: 'john@example.com' },
+                { id: 4, name: 'Jane Smith', type: 'CUSTOMER', phone: '555-0404', email: 'jane@test.com' }
+            ],
+            transactions: [
+                { id: 1, productId: 1, type: 'OUT', quantity: 2, date: 'October 07, 2023 02:30PM' },
+                { id: 2, productId: 2, type: 'IN', quantity: 10, date: 'October 07, 2023 11:15AM' }
+            ],
+            users: [
+                { username: 'admin', password: 'admin123' }
+            ]
+        };
+
+        let DB = JSON.parse(localStorage.getItem('ims_db')) || DATABASE_SEED;
+
+        function saveDB() {
+            localStorage.setItem('ims_db', JSON.stringify(DB));
+        }
+
+        // --- APP STATE ---
+        let currentView = 'dashboard';
+        let currentUser = null;
+
+        // --- UI UTILS ---
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            toastMsg.innerText = msg;
+            toast.className = `px-6 py-3 rounded-2xl text-sm font-bold flex items-center gap-2 ${type === 'success' ? 'bg-secondary/10 text-secondary border border-secondary/20' : 'bg-error/10 text-error border border-error/20'}`;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        function openModal(html) {
+            const backdrop = document.getElementById('modal-backdrop');
+            const container = document.getElementById('modal-container');
+            container.innerHTML = html;
+            backdrop.classList.remove('hidden');
+            container.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-backdrop').classList.add('hidden');
+            document.getElementById('modal-container').classList.add('hidden');
+        }
+
+        function formatDate(date) {
+            const options = { month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return date.toLocaleDateString('en-US', options).replace(' at ', ' ');
+        }
+
+        // --- VIEWS ---
+        const VIEWS = {
+            dashboard: () => {
+                const totalProducts = DB.products.length;
+                const lowStock = DB.products.filter(p => p.stock <= 5).length;
+                const suppliers = DB.contacts.filter(c => c.type === 'SUPPLIER').length;
+                const customers = DB.contacts.filter(c => c.type === 'CUSTOMER').length;
+                const totalActivity = DB.transactions.length;
+
+                return `
+                    <div class="fade-in space-y-10">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+                            ${statCard("Total Products", totalProducts, "fa-boxes-stacked")}
+                            ${statCard("Low Stock Items", lowStock, "fa-triangle-exclamation", "text-error")}
+                            ${statCard("Suppliers", suppliers, "fa-truck-field")}
+                            ${statCard("Customers", customers, "fa-users")}
+                            ${statCard("Activity Log", totalActivity, "fa-clock-rotate-left")}
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                            <div class="lg:col-span-2 bg-surface rounded-[2rem] p-10 border border-white/5 space-y-6">
+                                <h3 class="text-xl font-black">Quick Stats</h3>
+                                <div class="h-64"><canvas id="dashboardChart"></canvas></div>
+                            </div>
+                            <div class="bg-surface rounded-[2rem] p-10 border border-white/5 space-y-8 flex flex-col">
+                                <h3 class="text-xl font-black">Recent Activity</h3>
+                                <div class="flex-1 space-y-6 overflow-y-auto">
+                                    ${DB.transactions.slice(-5).reverse().map(t => {
+                                        const p = DB.products.find(prod => prod.id === t.productId);
+                                        return `
+                                            <div class="flex items-center gap-4">
+                                                <div class="w-10 h-10 rounded-xl bg-${t.type === 'IN' ? 'secondary' : 'primary'}/10 flex items-center justify-center text-${t.type === 'IN' ? 'secondary' : 'primary'}">
+                                                    <i class="fa-solid fa-${t.type === 'IN' ? 'arrow-down' : 'arrow-up'} text-xs"></i>
+                                                </div>
+                                                <div>
+                                                    <p class="text-sm font-bold">${t.type} ${t.quantity} - ${p ? p.name : 'Unknown'}</p>
+                                                    <p class="text-[10px] text-textMuted uppercase font-bold tracking-widest">${t.date}</p>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+            inventory: () => `
+                <div class="fade-in space-y-8">
+                    <div class="flex flex-col md:flex-row gap-6 md:items-center justify-between">
+                        <div class="relative flex-1 max-w-xl">
+                            <i class="fa-solid fa-magnifying-glass absolute left-6 top-1/2 -translate-y-1/2 text-textMuted"></i>
+                            <input type="text" oninput="handleSearch(this.value)" placeholder="Search products, category, etc..." 
+                                class="w-full pl-16 pr-6 py-4 rounded-2xl bg-surface border border-white/5 focus:border-primary transition-all text-sm font-medium">
+                        </div>
+                        <button onclick="openAddProductModal()" class="btn-primary px-8 py-4 rounded-2xl text-xs font-black uppercase tracking-widest flex items-center gap-2">
+                            <i class="fa-solid fa-plus"></i> ADD PRODUCT
+                        </button>
+                    </div>
+
+                    <div class="bg-surface rounded-[2rem] border border-white/5 overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-white/5 text-[10px] uppercase tracking-widest font-black text-textMuted">
+                                <tr>
+                                    <th class="px-8 py-6">ID</th>
+                                    <th class="px-6 py-6">Name</th>
+                                    <th class="px-6 py-6">Category</th>
+                                    <th class="px-6 py-6 text-right">Price</th>
+                                    <th class="px-6 py-6 text-center">Stock</th>
+                                    <th class="px-6 py-6">Supplier</th>
+                                    <th class="px-8 py-6 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-list">
+                                ${renderInventoryRows(DB.products)}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `,
+            contacts: () => `
+                <div class="fade-in space-y-8">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-xl font-black">Contact Registry</h3>
+                        <button onclick="openAddContactModal()" class="btn-primary px-8 py-4 rounded-2xl text-xs font-black uppercase tracking-widest">
+                            <i class="fa-solid fa-user-plus"></i> ADD CONTACT
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        ${DB.contacts.map(c => `
+                            <div class="bg-surface p-8 rounded-[2rem] border border-white/5 relative group hover:border-primary/30 transition-all">
+                                <div class="flex items-center gap-5 mb-6">
+                                    <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center text-primary text-2xl group-hover:scale-110 transition-transform">
+                                        <i class="fa-solid fa-${c.type === 'SUPPLIER' ? 'truck-field' : 'user'}"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-black text-textMain">${c.name}</h4>
+                                        <p class="text-[10px] font-black uppercase text-primary tracking-[0.2em]">${c.type}</p>
+                                    </div>
+                                </div>
+                                <div class="space-y-3">
+                                    <div class="flex items-center gap-3 text-sm text-textMuted font-medium">
+                                        <i class="fa-solid fa-phone text-xs"></i> ${c.phone}
+                                    </div>
+                                    <div class="flex items-center gap-3 text-sm text-textMuted font-medium">
+                                        <i class="fa-solid fa-envelope text-xs"></i> ${c.email}
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `,
+            'stock-in': () => renderTransactionView('IN'),
+            'stock-out': () => renderTransactionView('OUT'),
+            reports: () => `
+                <div class="fade-in space-y-8">
+                    <div class="bg-surface rounded-[2rem] border border-white/5 overflow-hidden">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-white/5 text-[10px] uppercase tracking-widest font-black text-textMuted">
+                                <tr>
+                                    <th class="px-8 py-6">Tx ID</th>
+                                    <th class="px-6 py-6">Product</th>
+                                    <th class="px-6 py-6">Category</th>
+                                    <th class="px-6 py-6 text-center">Type</th>
+                                    <th class="px-6 py-6 text-center">Qty</th>
+                                    <th class="px-8 py-6">Timestamp</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${DB.transactions.slice().reverse().map(t => {
+                                    const p = DB.products.find(prod => prod.id === t.productId);
+                                    return `
+                                        <tr class="hover:bg-white/[0.02] transition-colors">
+                                            <td class="px-8 py-5 font-black text-textMuted">#TX-${t.id}</td>
+                                            <td class="px-6 py-5 font-bold">${p ? p.name : 'Unknown Product'}</td>
+                                            <td class="px-6 py-5 text-textMuted">${p ? p.category : '-'}</td>
+                                            <td class="px-6 py-5 text-center">
+                                                <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase ${t.type === 'IN' ? 'bg-secondary/10 text-secondary' : 'bg-primary/10 text-primary'}">
+                                                    ${t.type === 'IN' ? 'Stock In' : 'Sale Out'}
+                                                </span>
+                                            </td>
+                                            <td class="px-6 py-5 text-center font-black">${t.quantity}</td>
+                                            <td class="px-8 py-5 text-textMuted font-medium">${t.date}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `
+        };
+
+        function statCard(title, value, icon, colorClass = "text-primary") {
+            return `
+                <div class="bg-surface p-8 rounded-[2rem] border border-white/5 hover:border-white/10 transition-all group">
+                    <div class="flex justify-between items-start mb-4">
+                        <p class="text-[10px] font-black text-textMuted uppercase tracking-widest">${title}</p>
+                        <i class="fa-solid ${icon} ${colorClass} group-hover:scale-125 transition-transform"></i>
+                    </div>
+                    <p class="text-4xl font-black text-textMain">${value}</p>
+                </div>
+            `;
+        }
+
+        function renderInventoryRows(products) {
+            if (products.length === 0) return `<tr><td colspan="7" class="p-20 text-center text-textMuted font-bold italic">No records found matching your search</td></tr>`;
+            return products.map(p => {
+                const s = DB.contacts.find(c => c.id === p.supplierId);
+                return `
+                    <tr class="hover:bg-white/[0.02] transition-colors group">
+                        <td class="px-8 py-5 text-textMuted font-black">#${p.id}</td>
+                        <td class="px-6 py-5 font-bold text-textMain">${p.name}</td>
+                        <td class="px-6 py-5 text-sm">
+                            <span class="px-3 py-1 bg-white/5 rounded-lg text-textMuted font-bold">${p.category}</span>
+                        </td>
+                        <td class="px-6 py-5 text-right font-black">$${p.price.toFixed(2)}</td>
+                        <td class="px-6 py-5 text-center">
+                            <span class="font-black ${p.stock <= 5 ? 'text-error animate-pulse' : 'text-secondary'}">${p.stock}</span>
+                            <span class="text-[10px] text-textMuted ml-1 uppercase font-bold">${p.unit}</span>
+                        </td>
+                        <td class="px-6 py-5 text-xs font-bold text-textMuted italic">${s ? s.name : 'Unknown'}</td>
+                        <td class="px-8 py-5 text-right">
+                            <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onclick="openEditProductModal(${p.id})" class="p-2 rounded-lg bg-surface hover:bg-white/10 text-primary transition-all"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button onclick="deleteProduct(${p.id})" class="p-2 rounded-lg bg-surface hover:bg-error/10 text-error transition-all"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderTransactionView(mode) {
+            return `
+                <div class="fade-in grid grid-cols-1 xl:grid-cols-2 gap-10">
+                    <div class="space-y-6">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-6 top-1/2 -translate-y-1/2 text-textMuted"></i>
+                            <input id="tx-search" type="text" oninput="filterTxProducts(this.value)" placeholder="Search products for ${mode === 'IN' ? 'restock' : 'sale'}..." 
+                                class="w-full pl-16 pr-6 py-5 rounded-[2rem] bg-surface border border-white/5 text-sm font-medium">
+                        </div>
+                        <div class="bg-surface rounded-[2rem] border border-white/5 overflow-hidden">
+                            <div class="p-8 border-b border-white/5"><h4 class="font-black text-textMuted uppercase text-[10px] tracking-widest">Select Product</h4></div>
+                            <div id="tx-product-list" class="max-h-[500px] overflow-y-auto divide-y divide-white/[0.03]">
+                                ${renderTxProductItems(DB.products)}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-surface rounded-[2rem] border border-white/5 p-10 space-y-10 flex flex-col items-center justify-center text-center">
+                        <div id="tx-form-empty" class="space-y-4">
+                            <i class="fa-solid fa-hand-pointer text-6xl text-white/5 mb-4"></i>
+                            <p class="text-textMuted font-bold uppercase tracking-widest text-xs">Select a product to start</p>
+                        </div>
+                        <div id="tx-form-active" class="hidden w-full space-y-8 animate-in slide-in-from-right-10 duration-300">
+                            <div class="space-y-2">
+                                <div class="w-24 h-24 bg-primary/10 rounded-[2rem] flex items-center justify-center text-primary text-4xl mx-auto mb-6">
+                                    <i id="tx-icon" class="fa-solid fa-box"></i>
+                                </div>
+                                <h3 id="tx-selected-name" class="text-3xl font-black">---</h3>
+                                <p id="tx-selected-info" class="text-xs font-black uppercase text-textMuted tracking-widest">ID: #0 • Stock: 0</p>
+                            </div>
+                            <div class="max-w-xs mx-auto space-y-6">
+                                <div class="space-y-3">
+                                    <label class="block text-[10px] font-black uppercase text-textMuted tracking-widest text-left pl-1">Transaction Quantity</label>
+                                    <input type="number" id="tx-qty" class="w-full py-5 px-6 rounded-2xl text-center text-2xl font-black" value="1" min="1">
+                                </div>
+                                <button id="tx-confirm-btn" onclick="processTransaction('${mode}')" 
+                                    class="w-full py-5 rounded-2xl btn-primary font-black uppercase tracking-[0.2em] text-xs">
+                                    CONFIRM ${mode === 'IN' ? 'RESTOCK' : 'SALE'}
+                                </button>
+                                <p class="text-[10px] font-bold text-textMuted/50 uppercase italic">Transaction timestamped automatically</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTxProductItems(products) {
+            return products.map(p => `
+                <div onclick="selectTxProduct(${p.id})" class="p-6 hover:bg-white/[0.02] cursor-pointer flex items-center justify-between group">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-textMuted group-hover:bg-primary/10 group-hover:text-primary transition-all">
+                            <i class="fa-solid fa-cube text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="font-bold text-textMain">${p.name}</p>
+                            <p class="text-[10px] text-textMuted uppercase font-black">${p.category}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-black text-textMain">${p.stock}</p>
+                        <p class="text-[10px] text-textMuted uppercase font-black">${p.unit}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- APP LOGIC ---
+        document.getElementById('login-form').onsubmit = (e) => {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            const user = DB.users.find(usr => usr.username === u && usr.password === p);
+            if (user) {
+                currentUser = u;
+                document.getElementById('current-user').innerText = u;
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                switchView('dashboard');
+            } else {
+                alert('Invalid Credentials');
+            }
+        };
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('password').value = '';
+        }
+
+        function switchView(view) {
+            currentView = view;
+            
+            // Update Navigation
+            document.querySelectorAll('.sidebar-item').forEach(el => {
+                el.classList.remove('active');
+                el.classList.add('text-textMuted');
+            });
+            const activeNav = document.getElementById(`nav-${view}`);
+            activeNav.classList.add('active');
+            activeNav.classList.remove('text-textMuted');
+
+            // Update Header
+            const titleMap = {
+                dashboard: ['Dashboard', 'System Overview'],
+                inventory: ['Inventory', 'Product Ecosystem'],
+                contacts: ['Contacts', 'Global Partners'],
+                'stock-in': ['Stock In', 'Inbound Logistics'],
+                'stock-out': ['Stock Out', 'Outbound Sales'],
+                reports: ['Reports', 'Operational Logs']
+            };
+            document.getElementById('view-title').innerText = titleMap[view][0];
+            document.getElementById('view-breadcrumb').innerText = titleMap[view][1];
+
+            // Render Content
+            document.getElementById('view-container').innerHTML = VIEWS[view]();
+            document.getElementById('header-date').innerText = formatDate(new Date()).split(' ')[0] + ' ' + formatDate(new Date()).split(' ')[1] + ', ' + formatDate(new Date()).split(' ')[2];
+            
+            if (view === 'dashboard') initChart();
+        }
+
+        function initChart() {
+            setTimeout(() => {
+                const ctx = document.getElementById('dashboardChart').getContext('2d');
+                let gradient = ctx.createLinearGradient(0, 0, 0, 400);
+                gradient.addColorStop(0, 'rgba(187, 134, 252, 0.4)');
+                gradient.addColorStop(1, 'rgba(187, 134, 252, 0)');
+
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                        datasets: [{
+                            label: 'Tx Vol',
+                            data: [12, 19, 15, 25, 22, 30, 24],
+                            borderColor: '#BB86FC',
+                            borderWidth: 4,
+                            pointBackgroundColor: '#000',
+                            pointBorderColor: '#BB86FC',
+                            pointHoverRadius: 8,
+                            tension: 0.4,
+                            fill: true,
+                            backgroundColor: gradient
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { display: false, grid: { display: false } },
+                            x: { grid: { display: false }, ticks: { color: '#888', font: { weight: 'bold' } } }
+                        }
+                    }
+                });
+            }, 100);
+        }
+
+        // --- INVENTORY LOGIC ---
+        function handleSearch(term) {
+            const results = DB.products.filter(p => 
+                p.name.toLowerCase().includes(term.toLowerCase()) || 
+                p.category.toLowerCase().includes(term.toLowerCase())
+            );
+            document.getElementById('inventory-list').innerHTML = renderInventoryRows(results);
+        }
+
+        function openAddProductModal() {
+            const suppliers = DB.contacts.filter(c => c.type === 'SUPPLIER');
+            const html = `
+                <div class="p-12 space-y-10">
+                    <div class="text-center">
+                        <i class="fa-solid fa-box text-primary text-4xl mb-4"></i>
+                        <h3 class="text-2xl font-black uppercase tracking-tight">Add New Product</h3>
+                        <p class="text-xs font-bold text-textMuted tracking-widest mt-2">Initialize supply record</p>
+                    </div>
+                    <form id="product-form" class="space-y-6">
+                        <div class="grid grid-cols-2 gap-6">
+                            <div class="col-span-2">
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Product Name</label>
+                                <input type="text" name="name" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Category</label>
+                                <input type="text" name="category" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Price ($)</label>
+                                <input type="number" step="0.01" name="price" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Unit</label>
+                                <input type="text" name="unit" value="pcs" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Supplier</label>
+                                <select name="supplierId" class="w-full mt-2 p-5 rounded-2xl text-sm font-bold appearance-none cursor-pointer">
+                                    ${suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="pt-6 flex gap-4">
+                            <button type="button" onclick="closeModal()" class="flex-1 py-5 rounded-2xl bg-white/5 font-black uppercase tracking-widest text-[10px] hover:bg-white/10 transition-all">Cancel</button>
+                            <button type="submit" class="flex-[2] py-5 rounded-2xl btn-primary font-black uppercase tracking-widest text-[10px]">SAVE ECOSYSTEM RECORD</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            openModal(html);
+            document.getElementById('product-form').onsubmit = (e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const newProduct = {
+                    id: DB.products.length ? Math.max(...DB.products.map(p => p.id)) + 1 : 1,
+                    name: formData.get('name'),
+                    category: formData.get('category'),
+                    price: parseFloat(formData.get('price')),
+                    unit: formData.get('unit'),
+                    supplierId: parseInt(formData.get('supplierId')),
+                    stock: 0
+                };
+                DB.products.push(newProduct);
+                saveDB();
+                closeModal();
+                switchView('inventory');
+                showToast('Product added successfully!');
+            };
+        }
+
+        function openEditProductModal(id) {
+            const p = DB.products.find(prod => prod.id === id);
+            const suppliers = DB.contacts.filter(c => c.type === 'SUPPLIER');
+            const html = `
+                <div class="p-12 space-y-10">
+                    <div class="text-center">
+                        <h3 class="text-2xl font-black uppercase tracking-tight">Edit Product</h3>
+                        <p class="text-xs font-bold text-textMuted tracking-widest mt-2">Adjust existing ecosystem record</p>
+                    </div>
+                    <form id="edit-form" class="space-y-6">
+                        <div class="grid grid-cols-2 gap-6">
+                            <div class="col-span-2">
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Product Name</label>
+                                <input type="text" name="name" value="${p.name}" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Category</label>
+                                <input type="text" name="category" value="${p.category}" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Price ($)</label>
+                                <input type="number" step="0.01" name="price" value="${p.price}" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Unit</label>
+                                <input type="text" name="unit" value="${p.unit}" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted ml-1">Supplier</label>
+                                <select name="supplierId" class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                                    ${suppliers.map(s => `<option value="${s.id}" ${s.id === p.supplierId ? 'selected' : ''}>${s.name}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="pt-6 flex gap-4">
+                            <button type="button" onclick="closeModal()" class="flex-1 py-5 rounded-2xl bg-white/5 font-black uppercase tracking-widest text-[10px]">Cancel</button>
+                            <button type="submit" class="flex-[2] py-5 rounded-2xl btn-primary font-black uppercase tracking-widest text-[10px]">UPDATE RECORD</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            openModal(html);
+            document.getElementById('edit-form').onsubmit = (e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                p.name = formData.get('name');
+                p.category = formData.get('category');
+                p.price = parseFloat(formData.get('price'));
+                p.unit = formData.get('unit');
+                p.supplierId = parseInt(formData.get('supplierId'));
+                saveDB();
+                closeModal();
+                switchView('inventory');
+                showToast('Product updated!');
+            };
+        }
+
+        function deleteProduct(id) {
+            if (confirm('Delete this product from ecosystem?')) {
+                DB.products = DB.products.filter(p => p.id !== id);
+                saveDB();
+                switchView('inventory');
+                showToast('Product deleted from core.');
+            }
+        }
+
+        // --- TRANSACTION LOGIC ---
+        let selectedTxPid = null;
+
+        function filterTxProducts(term) {
+            const results = DB.products.filter(p => 
+                p.name.toLowerCase().includes(term.toLowerCase()) || 
+                p.category.toLowerCase().includes(term.toLowerCase())
+            );
+            document.getElementById('tx-product-list').innerHTML = renderTxProductItems(results);
+        }
+
+        function selectTxProduct(id) {
+            selectedTxPid = id;
+            const p = DB.products.find(prod => prod.id === id);
+            document.getElementById('tx-form-empty').classList.add('hidden');
+            document.getElementById('tx-form-active').classList.remove('hidden');
+            document.getElementById('tx-selected-name').innerText = p.name;
+            document.getElementById('tx-selected-info').innerText = `ID: #${p.id} • STOCK: ${p.stock} ${p.unit}`;
+            document.getElementById('tx-qty').focus();
+        }
+
+        function processTransaction(mode) {
+            const qty = parseInt(document.getElementById('tx-qty').value);
+            if (!qty || qty < 1) return showToast('Invalid quantity', 'error');
+            
+            const p = DB.products.find(prod => prod.id === selectedTxPid);
+            
+            if (mode === 'OUT' && p.stock < qty) {
+                return showToast('Insufficient ecosystem stock!', 'error');
+            }
+
+            p.stock = mode === 'IN' ? p.stock + qty : p.stock - qty;
+
+            const tx = {
+                id: DB.transactions.length ? Math.max(...DB.transactions.map(t => t.id)) + 1 : 1,
+                productId: p.id,
+                type: mode,
+                quantity: qty,
+                date: formatDate(new Date())
+            };
+            
+            DB.transactions.push(tx);
+            saveDB();
+            
+            showToast(`Confirmed: ${mode} ${qty} ${p.unit}`);
+            document.getElementById('tx-qty').value = 1;
+            document.getElementById('tx-selected-info').innerText = `ID: #${p.id} • STOCK: ${p.stock} ${p.unit}`;
+            filterTxProducts(document.getElementById('tx-search').value);
+        }
+
+        // --- CONTACT LOGIC ---
+        function openAddContactModal() {
+            const html = `
+                <div class="p-12 space-y-10">
+                    <div class="text-center">
+                        <h3 class="text-2xl font-black uppercase tracking-tight">Register Contact</h3>
+                        <p class="text-xs font-bold text-textMuted tracking-widest mt-2">Create supplier or customer entry</p>
+                    </div>
+                    <form id="contact-form" class="space-y-6">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted pl-1">Full Name</label>
+                                <input type="text" name="name" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted pl-1">Entity Type</label>
+                                <select name="type" class="w-full mt-2 p-5 rounded-2xl text-sm font-bold appearance-none cursor-pointer">
+                                    <option value="SUPPLIER">SUPPLIER</option>
+                                    <option value="CUSTOMER">CUSTOMER</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted pl-1">Phone Number</label>
+                                <input type="text" name="phone" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-textMuted pl-1">Email Address</label>
+                                <input type="email" name="email" required class="w-full mt-2 p-5 rounded-2xl text-sm font-bold">
+                            </div>
+                        </div>
+                        <div class="pt-6 flex gap-4">
+                            <button type="button" onclick="closeModal()" class="flex-1 py-5 rounded-2xl bg-white/5 font-black uppercase tracking-widest text-[10px]">Cancel</button>
+                            <button type="submit" class="flex-[2] py-5 rounded-2xl btn-primary font-black uppercase tracking-widest text-[10px]">REGISTER ENTITY</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            openModal(html);
+            document.getElementById('contact-form').onsubmit = (e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const newContact = {
+                    id: DB.contacts.length ? Math.max(...DB.contacts.map(c => c.id)) + 1 : 1,
+                    name: formData.get('name'),
+                    type: formData.get('type'),
+                    phone: formData.get('phone'),
+                    email: formData.get('email')
+                };
+                DB.contacts.push(newContact);
+                saveDB();
+                closeModal();
+                switchView('contacts');
+                showToast('Contact registered!');
+            };
+        }
+
+        // Initialize header date
+        document.getElementById('header-date').innerText = formatDate(new Date()).split(' ')[0] + ' ' + formatDate(new Date()).split(' ')[1] + ', ' + formatDate(new Date()).split(' ')[2];
+    </script>
+</body>
+
+</html>
